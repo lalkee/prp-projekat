@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ApplicationAGENT/ApplicationAGENT.csproj" />
+  <Project Path="ApplicationKLIJENT/ApplicationKLIJENT.csproj" />
+</Solution>

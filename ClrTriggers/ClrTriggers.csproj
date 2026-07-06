@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <!-- Onemogućavamo automatske usings koji prave problem -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Onemogućavamo generisanje nullable koda -->
+    <Nullable>disable</Nullable>
+    <!-- Osiguravamo verziju jezika -->
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- Dodajemo referencu na System.Data koja je ključna za SQL CLR -->
+  <ItemGroup>
+    <Reference Include="System.Data" />
+    <Reference Include="System.Transactions" />
+  </ItemGroup>
+</Project>
