@@ -1,19 +1,44 @@
 USE NekretninaDB;
 GO
 
+CREATE VIEW spec.vw_OGLAS
+AS
+SELECT 
+    n.Adresa,
+    o.Cena,
+    n.TipNekretnine AS Tip,
+    (v.Ime + N' ' + v.Prezime) AS [Ime vlasnika],
+    o.Aktivan
+FROM impl.tblOglas o
+INNER JOIN impl.tblNekretnina n ON o.IdNekretnine = n.Id
+INNER JOIN impl.tblVlasnik v ON n.IdVlasnika = v.Id;
+GO
+
+CREATE VIEW spec.vw_NEKRETNINA
+AS
+SELECT 
+    n.Id AS NekretninaId,
+    n.Adresa,
+    n.Povrsina,
+    n.TipNekretnine,
+    v.Ime AS [Ime vlasnika],
+    v.Prezime AS [Prezime vlasnika],
+    CAST(DECRYPTBYKEY(v.JMBG_Enc) AS NVARCHAR(13)) AS JMBG,
+    v.Telefon
+FROM impl.tblNekretnina n
+INNER JOIN impl.tblVlasnik v ON n.IdVlasnika = v.Id;
+GO
+
 -----------------------------------------------------------------------------------------
 --                                       AGENT                                         --
 -----------------------------------------------------------------------------------------
 
-
--- Pogled za oglase ostaje pogled jer ne zahteva enkripciju/dekripciju
 CREATE VIEW api_agent.VwOglas
 AS
 SELECT [Adresa], [Cena], [Tip], [Ime vlasnika], [Aktivan]
 FROM spec.vw_OGLAS;
 GO
 
--- ZAMENJENO: Umesto pogleda, kreira se procedura koja bezbedno otvara i zatvara ključ
 CREATE PROCEDURE api_agent.UprNekretnineZaAgenta
 AS
 BEGIN
@@ -29,7 +54,6 @@ BEGIN
         CLOSE SYMMETRIC KEY SymKeyVlasnikJMBG;
     END TRY
     BEGIN CATCH
-        -- ISPRAVLJENO: Provera preko key_guid i funkcije KEY_GUID()
         IF EXISTS (SELECT 1 FROM sys.openkeys WHERE key_guid = KEY_GUID('SymKeyVlasnikJMBG'))
         BEGIN
             CLOSE SYMMETRIC KEY SymKeyVlasnikJMBG;
@@ -55,7 +79,7 @@ CREATE PROCEDURE api_agent.PostaviOglas
     @cena DECIMAL(12,2),
     @datumObjave DATE,
     @aktivan BIT,
-    @idNekretnine BIGINT  -- Izmenjeno u BIGINT prema rečniku podataka
+    @idNekretnine BIGINT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -64,7 +88,7 @@ END;
 GO
 
 CREATE PROCEDURE api_agent.DeaktivirajOglas
-    @idOglasa BIGINT  -- Izmenjeno u BIGINT prema rečniku podataka
+    @idOglasa BIGINT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -91,7 +115,6 @@ SELECT [Adresa], [Cena], [Tip], [Ime vlasnika], [Aktivan]
 FROM spec.vw_OGLAS;
 GO
 
--- Klijent ne vidi JMBG, pa ovde nema dekripcije i entitet može ostati čist VIEW
 CREATE VIEW api_klijent.VwNekretnina
 AS
 SELECT 
@@ -103,27 +126,4 @@ SELECT
     [Prezime vlasnika], 
     [Telefon]
 FROM spec.vw_NEKRETNINA;
-GO
-
------------------------------------------------------------------------------------------
---                                 ULOGE I PRIVILEGIJE                                 --
------------------------------------------------------------------------------------------
-
--- Kreiranje aplikativnih uloga (ukoliko već ne postoje)
-CREATE APPLICATION ROLE DataProviderAGENT WITH PASSWORD = 'AgentSifra123!';
-CREATE APPLICATION ROLE DataProviderKLIJENT WITH PASSWORD = 'KlijentSifra123!';
-GO
-
--- 1. Prava za Agenta na šemu i procedure
-GRANT SELECT, EXECUTE ON SCHEMA::api_agent TO DataProviderAGENT;
-
--- 2. Prava na kriptografske objekte (Rešenje za aplikativnu ulogu)
--- Dodeljivanjem CONTROL prava nad sertifikatom aplikativnoj ulozi, omogućavate joj 
--- da ga koristi za dekripciju unutar izvršnog konteksta uloge.
-GRANT CONTROL ON CERTIFICATE::CertVlasnikJMBG TO DataProviderAGENT;
-GRANT VIEW DEFINITION ON SYMMETRIC KEY::SymKeyVlasnikJMBG TO DataProviderAGENT;
-GO
-
--- 3. Prava za Klijenta
-GRANT SELECT ON SCHEMA::api_klijent TO DataProviderKLIJENT;
 GO

@@ -8,7 +8,7 @@ class Program
 
     static void Main(string[] args)
     {
-        Console.WriteLine("=== AGENTSKA APLIKACIJA ===");
+        Console.WriteLine("=== АГЕНТ ===");
 
         using (SqlConnection connection = new SqlConnection(connectionString))
         {
@@ -16,49 +16,107 @@ class Program
             {
                 connection.Open();
 
-                // 1. Aktivacija aplikativne uloge
                 using (SqlCommand cmdRole = new SqlCommand("sys.sp_setapprole", connection))
                 {
                     cmdRole.CommandType = CommandType.StoredProcedure;
                     cmdRole.Parameters.AddWithValue("@rolename", "DataProviderAGENT");
                     cmdRole.Parameters.AddWithValue("@password", "AgentSifra123!");
                     cmdRole.ExecuteNonQuery();
-                    Console.WriteLine("[OK] Aplikaciona uloga DataProviderAGENT uspešno aktivirana.");
                 }
 
-                // 2. Unos novog vlasnika (Unutar procedure se ključ sam otvara i zatvara)
-                using (SqlCommand cmdInsert = new SqlCommand("api_agent.UnesiVlasnika", connection))
+                while (true)
                 {
-                    cmdInsert.CommandType = CommandType.StoredProcedure;
-                    cmdInsert.Parameters.AddWithValue("@ime", "Марко");
-                    cmdInsert.Parameters.AddWithValue("@prezime", "Марковић");
-                    cmdInsert.Parameters.AddWithValue("@jmbgClean", "0101990710011");
-                    cmdInsert.Parameters.AddWithValue("@telefon", "38164111222");
+                    Console.WriteLine("\n--- МЕНИ ---");
+                    Console.WriteLine("1. Преглед свих огласа");
+                    Console.WriteLine("2. Преглед некретнина");
+                    Console.WriteLine("3. Унос власника");
+                    Console.WriteLine("4. Постављање огласа");
+                    Console.WriteLine("5. Деактивација огласа");
+                    Console.WriteLine("6. Активни огласи по граду");
+                    Console.WriteLine("0. Излаз");
+                    Console.Write("Избор: ");
+                    string izbor = Console.ReadLine();
 
-                    cmdInsert.ExecuteNonQuery();
-                    Console.WriteLine("[OK] Novi vlasnik uspešno unet kroz api_agent.UnesiVlasnika.");
-                }
+                    if (izbor == "0") break;
 
-                // 3. Pregled nekretnina (Pozivom procedure koja interno dekriptuje JMBG)
-                Console.WriteLine("\n--- Pregled nekretnina (Agent vidi JMBG) ---");
-                
-                using (SqlCommand cmdSelect = new SqlCommand("api_agent.UprNekretnineZaAgenta", connection))
-                {
-                    cmdSelect.CommandType = CommandType.StoredProcedure;
-
-                    using (SqlDataReader reader = cmdSelect.ExecuteReader())
+                    switch (izbor)
                     {
-                        while (reader.Read())
-                        {
-                            // Napomena: Proveri tačne nazive kolona koje vraća spec.vw_NEKRETNINA
-                            Console.WriteLine($"ID: {reader["NekretninaId"]} | Adresa: {reader["Adresa"]} | Vlasnik: {reader["Ime vlasnika"]} | JMBG: {reader["JMBG"]}");
-                        }
+                        case "1":
+                            using (SqlCommand cmd = new SqlCommand("SELECT * FROM api_agent.VwOglas", connection))
+                            {
+                                using (SqlDataReader reader = cmd.ExecuteReader())
+                                {
+                                    while (reader.Read()) Console.WriteLine($"{reader["Adresa"]} | {reader["Cena"]} | {reader["Tip"]} | {reader["Ime vlasnika"]} | {(bool)reader["Aktivan"]}");
+                                }
+                            }
+                            break;
+                        case "2":
+                            using (SqlCommand cmd = new SqlCommand("api_agent.UprNekretnineZaAgenta", connection))
+                            {
+                                cmd.CommandType = CommandType.StoredProcedure;
+                                using (SqlDataReader reader = cmd.ExecuteReader())
+                                {
+                                    while (reader.Read()) Console.WriteLine($"{reader["Adresa"]} | {reader["Ime vlasnika"]} {reader["Prezime vlasnika"]} | JMBG: {reader["JMBG"]}");
+                                }
+                            }
+                            break;
+                        case "3":
+                            Console.Write("Име: "); string ime = Console.ReadLine();
+                            Console.Write("Презиме: "); string prezime = Console.ReadLine();
+                            Console.Write("ЈМБГ: "); string jmbg = Console.ReadLine();
+                            Console.Write("Телефон: "); string telefon = Console.ReadLine();
+                            using (SqlCommand cmd = new SqlCommand("api_agent.UnesiVlasnika", connection))
+                            {
+                                cmd.CommandType = CommandType.StoredProcedure;
+                                cmd.Parameters.AddWithValue("@ime", ime);
+                                cmd.Parameters.AddWithValue("@prezime", prezime);
+                                cmd.Parameters.AddWithValue("@jmbgClean", jmbg);
+                                cmd.Parameters.AddWithValue("@telefon", telefon);
+                                cmd.ExecuteNonQuery();
+                                Console.WriteLine("Власник унет.");
+                            }
+                            break;
+                        case "4":
+                            Console.Write("Цена: "); decimal cena = decimal.Parse(Console.ReadLine());
+                            Console.Write("ИД некретнине: "); long idNekretnine = long.Parse(Console.ReadLine());
+                            using (SqlCommand cmd = new SqlCommand("api_agent.PostaviOglas", connection))
+                            {
+                                cmd.CommandType = CommandType.StoredProcedure;
+                                cmd.Parameters.AddWithValue("@cena", cena);
+                                cmd.Parameters.AddWithValue("@datumObjave", DateTime.Now);
+                                cmd.Parameters.AddWithValue("@aktivan", true);
+                                cmd.Parameters.AddWithValue("@idNekretnine", idNekretnine);
+                                cmd.ExecuteNonQuery();
+                                Console.WriteLine("Оглас постављен.");
+                            }
+                            break;
+                        case "5":
+                            Console.Write("ИД огласа: "); long idOglasa = long.Parse(Console.ReadLine());
+                            using (SqlCommand cmd = new SqlCommand("api_agent.DeaktivirajOglas", connection))
+                            {
+                                cmd.CommandType = CommandType.StoredProcedure;
+                                cmd.Parameters.AddWithValue("@idOglasa", idOglasa);
+                                cmd.ExecuteNonQuery();
+                                Console.WriteLine("Оглас деактивиран.");
+                            }
+                            break;
+                        case "6":
+                            Console.Write("Град: "); string grad = Console.ReadLine();
+                            using (SqlCommand cmd = new SqlCommand("SELECT * FROM api_agent.FntAktivniOglasiGrad(@grad)", connection))
+                            {
+                                cmd.Parameters.AddWithValue("@grad", grad);
+                                using (SqlDataReader reader = cmd.ExecuteReader())
+                                {
+                                    while (reader.Read()) Console.WriteLine($"{reader["Adresa"]} | {reader["Cena"]}");
+                                }
+                            }
+                            break;
                     }
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[GREŠKA] {ex.Message}");
+                Console.WriteLine($"[Грешка] {ex.Message}");
             }
         }
     }

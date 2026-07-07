@@ -8,7 +8,7 @@ class Program
 
     static void Main(string[] args)
     {
-        Console.WriteLine("=== KLIJENTSKA APLIKACIJA ===");
+        Console.WriteLine("=== КЛИЈЕНТ ===");
 
         using (SqlConnection connection = new SqlConnection(connectionString))
         {
@@ -22,36 +22,45 @@ class Program
                     cmdRole.Parameters.AddWithValue("@rolename", "DataProviderKLIJENT");
                     cmdRole.Parameters.AddWithValue("@password", "KlijentSifra123!");
                     cmdRole.ExecuteNonQuery();
-                    Console.WriteLine("[OK] Aplikaciona uloga DataProviderKLIJENT uspešno aktivirana.");
                 }
 
-                Console.WriteLine("\n--- Pregled oglasa za klijente (Bez JMBG-a) ---");
-                string query = "SELECT Adresa, Cena, Tip, [Ime vlasnika] FROM api_klijent.VwOglas;";
-                using (SqlCommand cmdSelect = new SqlCommand(query, connection))
+                while (true)
                 {
-                    using (SqlDataReader reader = cmdSelect.ExecuteReader())
+                    Console.WriteLine("\n--- МЕНИ ---");
+                    Console.WriteLine("1. Преглед огласа");
+                    Console.WriteLine("2. Преглед некретнина");
+                    Console.WriteLine("0. Излаз");
+                    Console.Write("Избор: ");
+                    string izbor = Console.ReadLine();
+
+                    if (izbor == "0") break;
+
+                    switch (izbor)
                     {
-                        while (reader.Read())
-                        {
-                            Console.WriteLine($"Nekretnina: {reader["Adresa"]} | Cena: {reader["Cena"]} EUR | Tip: {reader["Tip"]} | Vlasnik: {reader["Ime vlasnika"]}");
-                        }
+                        case "1":
+                            using (SqlCommand cmd = new SqlCommand("SELECT * FROM api_klijent.VwOglas", connection))
+                            {
+                                using (SqlDataReader reader = cmd.ExecuteReader())
+                                {
+                                    while (reader.Read()) Console.WriteLine($"{reader["Adresa"]} | {reader["Cena"]} | {reader["Tip"]} | {reader["Ime vlasnika"]}");
+                                }
+                            }
+                            break;
+                        case "2":
+                            using (SqlCommand cmd = new SqlCommand("SELECT * FROM api_klijent.VwNekretnina", connection))
+                            {
+                                using (SqlDataReader reader = cmd.ExecuteReader())
+                                {
+                                    while (reader.Read()) Console.WriteLine($"{reader["Adresa"]} | {reader["Povrsina"]} | {reader["TipNekretnine"]} | {reader["Ime vlasnika"]}");
+                                }
+                            }
+                            break;
                     }
                 }
-
-                Console.WriteLine("\n[TEST] Pokušaj pozivanja zabranjene procedure unosa...");
-                string forbiddenQuery = "EXEC api_agent.UnesiVlasnika 'Test', 'Test', '123', '123';";
-                using (SqlCommand cmdForbidden = new SqlCommand(forbiddenQuery, connection))
-                {
-                    cmdForbidden.ExecuteNonQuery();
-                }
-            }
-            catch (SqlException ex)
-            {
-                Console.WriteLine($"[OČEKIVANA BAZNA GREŠKA]: {ex.Message}");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[GREŠKA] {ex.Message}");
+                Console.WriteLine($"[Грешка] {ex.Message}");
             }
         }
     }

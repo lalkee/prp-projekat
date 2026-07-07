@@ -3,11 +3,16 @@ until /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P "$MSSQL_SA_PASSWORD" -Q 
 done
 
 scripts=(
-    "/db/01_kreiranje_baze_i_shema.sql"
-    "/db/02_impl.sql"
-    "/db/03_spec.sql"
-    "/db/04_api.sql"
-    "/db/05_seeding.sql"
+    "/db/zahtev_1.sql"
+    "/db/zahtev_2.sql"
+    "/db/zahtev_9.sql"
+    "/db/zahtev_3.sql"
+    "/db/zahtev_4.sql"
+    "/db/zahtev_5.sql"
+    "/db/zahtev_6.sql"
+    "/db/zahtev_10.sql"
+    "/db/zahtev_11.sql"
+    "/db/seeding.sql"
 )
 
 for script in "${scripts[@]}"; do
